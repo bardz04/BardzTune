@@ -710,8 +710,8 @@ private fun HomeTitle(
 /** The wordmark's height against the heading's font size. */
 private const val LOGO_TO_FONT = 0.9f
 
-/** ic_logo's viewport, 730 x 484. */
-private const val LOGO_ASPECT = 730f / 484f
+/** ic_logo's viewport, 983 x 824. */
+private const val LOGO_ASPECT = 983f / 824f
 
 /** Home's section headings, big and bold as on Apple Music's Home. */
 @Composable
@@ -1102,7 +1102,7 @@ internal fun NewShelfCard(
     subtitle: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier.width(SHELF_CARD_WIDTH),
-    /** A full-colour mark drawn in place of [icon], for a card that stands for a brand. */
+    /** A full-color mark drawn in place of [icon], for a card that stands for a brand. */
     logo: DrawableResource? = null,
 ) {
     Column(
@@ -1153,7 +1153,7 @@ internal fun NewShelfCard(
 }
 
 /**
- * A device-folder card: mesh gradient in the folder's colours with its glyph
+ * A device-folder card: mesh gradient in the folder's colors with its glyph
  * on top. One composable for local music, WebDAV and SMB rather than three
  * copies of the same box.
  */
