@@ -27,19 +27,40 @@ jobs:
     - name: Setup Secrets (Keystore & local.properties)
       env:
         KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+        LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+        LISTEN_TOGETHER_SERVER: ${{ secrets.LISTEN_TOGETHER_SERVER }}
+        ADDON_AUTH_SERVER: ${{ secrets.ADDON_AUTH_SERVER }}
       run: |
-        echo "LASTFM_API_KEY=${{ secrets.LASTFM_API_KEY }}" > local.properties
-        echo "LASTFM_SECRET=${{ secrets.LASTFM_SECRET }}" >> local.properties
-        echo "LISTEN_TOGETHER_SERVER=${{ secrets.LISTEN_TOGETHER_SERVER }}" >> local.properties
-        echo "ADDON_AUTH_SERVER=${{ secrets.ADDON_AUTH_SERVER }}" >> local.properties
+        python3 -c "
+        import os, base64
 
-        python3 -c "import os, base64; open('bitchord-release.jks', 'wb').write(base64.b64decode(os.environ['KEYSTORE_BASE64'].strip()))"
-        {
-          echo "storeFile=bitchord-release.jks"
-          echo "storePassword=${{ secrets.KEYSTORE_PASSWORD }}"
-          echo "keyAlias=${{ secrets.KEY_ALIAS }}"
-          echo "keyPassword=${{ secrets.KEY_PASSWORD }}"
-        } > keystore.properties
+        with open('local.properties', 'w') as f:
+            f.write(f'LASTFM_API_KEY={os.environ.get(\"LASTFM_API_KEY\", \"\")}\n')
+            f.write(f'LASTFM_SECRET={os.environ.get(\"LASTFM_SECRET\", \"\")}\n')
+            f.write(f'LISTEN_TOGETHER_SERVER={os.environ.get(\"LISTEN_TOGETHER_SERVER\", \"\")}\n')
+            f.write(f'ADDON_AUTH_SERVER={os.environ.get(\"ADDON_AUTH_SERVER\", \"\")}\n')
+
+        with open('keystore.properties', 'w') as f:
+            f.write('storeFile=bitchord-release.jks\n')
+            f.write(f'storePassword={os.environ.get(\"KEYSTORE_PASSWORD\", \"\")}\n')
+            f.write(f'keyAlias={os.environ.get(\"KEY_ALIAS\", \"\")}\n')
+            f.write(f'keyPassword={os.environ.get(\"KEY_PASSWORD\", \"\")}\n')
+
+        b64 = os.environ.get('KEYSTORE_BASE64', '').strip()
+        if b64:
+            try:
+                with open('bitchord-release.jks', 'wb') as f:
+                    f.write(base64.b64decode(b64))
+                print('Keystore decoded successfully.')
+            except Exception as e:
+                print(f'Warning: Keystore decode failed: {e}')
+        else:
+            print('Notice: KEYSTORE_BASE64 is empty.')
+        "
 
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
