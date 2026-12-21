@@ -48,14 +48,17 @@ jobs:
         success = False
         if b64:
             try:
+                decoded_bytes = base64.b64decode(b64)
                 with open('bitchord-release.jks', 'wb') as f:
-                    f.write(base64.b64decode(b64))
+                    f.write(decoded_bytes)
                 success = True
                 print('Keystore decoded from secret successfully.')
             except Exception as e:
                 print(f'Warning: Keystore decode from secret failed: {e}')
 
         if not success:
+            if os.path.exists('bitchord-release.jks'):
+                os.remove('bitchord-release.jks')
             print('Generating a fresh JKS release keystore on the fly...')
             subprocess.run([
                 'keytool', '-genkey', '-v',
