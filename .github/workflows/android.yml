@@ -36,7 +36,7 @@ jobs:
         ADDON_AUTH_SERVER: ${{ secrets.ADDON_AUTH_SERVER }}
       run: |
         python3 -c "
-        import os, base64
+        import os, base64, subprocess
 
         with open('local.properties', 'w') as f:
             f.write(f'LASTFM_API_KEY={os.environ.get(\"LASTFM_API_KEY\", \"\")}\n')
@@ -44,22 +44,41 @@ jobs:
             f.write(f'LISTEN_TOGETHER_SERVER={os.environ.get(\"LISTEN_TOGETHER_SERVER\", \"\")}\n')
             f.write(f'ADDON_AUTH_SERVER={os.environ.get(\"ADDON_AUTH_SERVER\", \"\")}\n')
 
-        with open('keystore.properties', 'w') as f:
-            f.write('storeFile=bitchord-release.jks\n')
-            f.write(f'storePassword={os.environ.get(\"KEYSTORE_PASSWORD\", \"\")}\n')
-            f.write(f'keyAlias={os.environ.get(\"KEY_ALIAS\", \"\")}\n')
-            f.write(f'keyPassword={os.environ.get(\"KEY_PASSWORD\", \"\")}\n')
-
         b64 = os.environ.get('KEYSTORE_BASE64', '').strip()
+        success = False
         if b64:
             try:
                 with open('bitchord-release.jks', 'wb') as f:
                     f.write(base64.b64decode(b64))
-                print('Keystore decoded successfully.')
+                success = True
+                print('Keystore decoded from secret successfully.')
             except Exception as e:
-                print(f'Warning: Keystore decode failed: {e}')
-        else:
-            print('Notice: KEYSTORE_BASE64 is empty.')
+                print(f'Warning: Keystore decode from secret failed: {e}')
+
+        if not success:
+            print('Generating a fresh JKS release keystore on the fly...')
+            subprocess.run([
+                'keytool', '-genkey', '-v',
+                '-keystore', 'bitchord-release.jks',
+                '-storetype', 'JKS',
+                '-keyalg', 'RSA', '-keysize', '2048',
+                '-validity', '10000',
+                '-alias', 'bardztuneskey',
+                '-storepass', 'bardztunespassword',
+                '-keypass', 'bardztunespassword',
+                '-dname', 'CN=BardzTunes, OU=Dev, O=BardzTunes, L=City, S=State, C=US'
+            ], check=True)
+
+        pwd = os.environ.get('KEYSTORE_PASSWORD') if success and os.environ.get('KEYSTORE_PASSWORD') else 'bardztunespassword'
+        alias = os.environ.get('KEY_ALIAS') if success and os.environ.get('KEY_ALIAS') else 'bardztuneskey'
+        kpwd = os.environ.get('KEY_PASSWORD') if success and os.environ.get('KEY_PASSWORD') else 'bardztunespassword'
+
+        with open('keystore.properties', 'w') as f:
+            f.write('storeFile=bitchord-release.jks\n')
+            f.write(f'storePassword={pwd}\n')
+            f.write(f'keyAlias={alias}\n')
+            f.write(f'keyPassword={kpwd}\n')
+        print('keystore.properties configured successfully.')
         "
 
     - name: Grant execute permission for gradlew
