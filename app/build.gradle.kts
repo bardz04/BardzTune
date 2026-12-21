@@ -145,7 +145,7 @@ android {
         create("dev") {
             dimension = "env"
             applicationId = "com.dev.bitchord"
-            resValue("string", "app_name", "BitChord Dev")
+            resValue("string", "app_name", "BardzTunes Dev")
         }
         create("prod") {
             dimension = "env"
@@ -547,6 +547,14 @@ abstract class BundleWearApk : DefaultTask() {
     @get:InputFiles
     abstract val apks: ConfigurableFileCollection
 
+    @get:Input
+    @get:Optional
+    abstract val variantFlavor: Property<String>
+
+    @get:Input
+    @get:Optional
+    abstract val variantType: Property<String>
+
     @get:OutputDirectory
     abstract val outputDir: DirectoryProperty
 
@@ -555,8 +563,32 @@ abstract class BundleWearApk : DefaultTask() {
         val out = outputDir.get().asFile.resolve("wear")
         out.deleteRecursively()
         out.mkdirs()
-        val apk = apks.asFileTree.matching { include("*.apk") }.files.singleOrNull()
-            ?: throw GradleException("Expected exactly one watch APK in ${apks.files}")
+        val candidates = apks.asFileTree.matching { include("**/*.apk") }.files
+        val fl = variantFlavor.orNull
+        val bt = variantType.orNull
+        val matchingCandidates = candidates.filter { file ->
+            val path = file.path.replace('\\', '/')
+            val matchesFlavor = fl == null || path.contains("/$fl/") || file.name.contains("-$fl-") || file.name.contains(fl, ignoreCase = true)
+            val matchesType = bt == null || path.contains("/$bt/") || file.name.contains("-$bt-") || file.name.contains(bt, ignoreCase = true)
+            matchesFlavor && matchesType
+        }.ifEmpty { candidates.toList() }
+
+        val apk = when {
+            matchingCandidates.isEmpty() ->
+                throw GradleException("No watch APK found in ${apks.files}. Ensure :wearos:assemble task ran successfully.")
+            matchingCandidates.size == 1 -> matchingCandidates.first()
+            else -> {
+                val nonUnaligned = matchingCandidates.filter { !it.name.endsWith("-unaligned.apk") }
+                val preferSigned = nonUnaligned.filter { !it.name.endsWith("-unsigned.apk") }
+                val validList = when {
+                    preferSigned.isNotEmpty() -> preferSigned
+                    nonUnaligned.isNotEmpty() -> nonUnaligned
+                    else -> matchingCandidates
+                }
+                validList.maxByOrNull { it.lastModified() }
+                    ?: throw GradleException("Expected at least one valid watch APK in ${apks.files}")
+            }
+        }
         val target = out.resolve("BitChordWear.apk")
         apk.copyTo(target, overwrite = true)
         val digest = MessageDigest.getInstance("SHA-256")
@@ -581,7 +613,19 @@ if (providers.gradleProperty("bitchord.bundleWear").orNull != "false" && findPro
         val cap = variant.name.replaceFirstChar { it.uppercase() }
         val bundle = tasks.register<BundleWearApk>("bundleWearApk$cap") {
             dependsOn(":wearos:assemble$cap")
-            apks.from(rootProject.layout.projectDirectory.dir("wearos/build/outputs/apk/$flavor/$type"))
+            variantFlavor.set(flavor)
+            variantType.set(type)
+            val wearosProject = findProject(":wearos")
+            val wearosBuildDir = wearosProject?.layout?.buildDirectory
+            if (wearosBuildDir != null) {
+                apks.from(
+                    wearosBuildDir.dir("outputs/apk/$flavor/$type"),
+                    wearosBuildDir.dir("outputs/apk/$flavor"),
+                    wearosBuildDir.dir("outputs/apk")
+                )
+            } else {
+                apks.from(rootProject.layout.projectDirectory.dir("wearos/build/outputs/apk/$flavor/$type"))
+            }
         }
         variant.sources.assets?.addGeneratedSourceDirectory(bundle, BundleWearApk::outputDir)
     }

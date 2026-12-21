@@ -1,4 +1,4 @@
-# BitChord for Wear OS
+# BardzTunes for Wear OS
 
 A watch remote for the BitChord phone app: now playing over the player's mesh
 backdrop, play/pause on the cover with a progress ring (hold it to seek), skip,
