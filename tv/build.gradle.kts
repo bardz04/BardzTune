@@ -113,15 +113,6 @@ android {
         buildConfigField("String", "UPDATE_APK_PREFIX", "\"BardzTunesTV-\"")
     }
 
-    splits {
-        abi {
-            isEnable = false
-            reset()
-            include("armeabi-v7a", "arm64-v8a", "x86_64")
-            isUniversalApk = true
-        }
-    }
-
     /*
      * The TV app is the phone app plus a Compose-for-TV interface, so it builds
      * from the phone app's sources rather than a copy of them. What lives under
