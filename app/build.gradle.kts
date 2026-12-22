@@ -127,7 +127,9 @@ android {
     // The phone <-> watch protocol, one file shared with the watch app so the
     // two cannot drift. See wearos/protocol/.../WearProtocol.kt.
     sourceSets {
-        getByName("main") { java.srcDir("../wearos/protocol") }
+        getByName("main") {
+            java.srcDir("../wearos/protocol")
+        }
     }
 
     externalNativeBuild {
@@ -149,7 +151,7 @@ android {
         }
         create("prod") {
             dimension = "env"
-            // Matches defaultConfig — this is the package already shipped/installed.
+            resValue("string", "app_name", "BardzTunes")
         }
     }
 
@@ -619,10 +621,8 @@ if (providers.gradleProperty("bitchord.bundleWear").orNull != "false" && findPro
             val wearosBuildDir = wearosProject?.layout?.buildDirectory
             if (wearosBuildDir != null) {
                 apks.from(
-                    wearosBuildDir.dir("outputs/apk/$flavor/$type"),
-                    wearosBuildDir.dir("outputs/apk/$flavor"),
-                    wearosBuildDir.dir("outputs/apk")
-                )
+                    wearosBuildDir.dir("outputs/apk/$flavor/$type")
+                ).builtBy(wearosProject.tasks.named("assemble$cap"))
             } else {
                 apks.from(rootProject.layout.projectDirectory.dir("wearos/build/outputs/apk/$flavor/$type"))
             }
@@ -630,3 +630,4 @@ if (providers.gradleProperty("bitchord.bundleWear").orNull != "false" && findPro
         variant.sources.assets?.addGeneratedSourceDirectory(bundle, BundleWearApk::outputDir)
     }
 }
+
